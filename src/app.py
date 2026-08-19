@@ -5,10 +5,13 @@ A super simple FastAPI application that allows students to view and sign up
 for extracurricular activities at Mergington High School.
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel
+from secrets import compare_digest, token_urlsafe
 import os
+import json
 from pathlib import Path
 
 app = FastAPI(title="Mergington High School API",
@@ -18,6 +21,21 @@ app = FastAPI(title="Mergington High School API",
 current_dir = Path(__file__).parent
 app.mount("/static", StaticFiles(directory=os.path.join(Path(__file__).parent,
           "static")), name="static")
+
+with open(current_dir / "teachers.json", encoding="utf-8") as credentials_file:
+    teacher_credentials = json.load(credentials_file)
+
+active_sessions = set()
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+def require_teacher(session_id: str | None = Cookie(default=None)):
+    if session_id not in active_sessions:
+        raise HTTPException(status_code=401, detail="Teacher login required")
 
 # In-memory activity database
 activities = {
@@ -88,8 +106,43 @@ def get_activities():
     return activities
 
 
+@app.get("/auth/status")
+def auth_status(session_id: str | None = Cookie(default=None)):
+    return {"authenticated": session_id in active_sessions}
+
+
+@app.post("/auth/login")
+def login(credentials: LoginRequest, response: Response):
+    expected_password = teacher_credentials.get(credentials.username)
+    if expected_password is None or not compare_digest(
+            credentials.password, expected_password):
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+
+    session_id = token_urlsafe(32)
+    active_sessions.add(session_id)
+    response.set_cookie(
+        key="session_id",
+        value=session_id,
+        httponly=True,
+        samesite="strict",
+        max_age=8 * 60 * 60
+    )
+    return {"message": "Logged in"}
+
+
+@app.post("/auth/logout")
+def logout(response: Response, session_id: str | None = Cookie(default=None)):
+    if session_id is not None:
+        active_sessions.discard(session_id)
+    response.delete_cookie(key="session_id", samesite="strict")
+    return {"message": "Logged out"}
+
+
 @app.post("/activities/{activity_name}/signup")
-def signup_for_activity(activity_name: str, email: str):
+def signup_for_activity(
+    activity_name: str,
+    email: str,
+    _teacher: None = Depends(require_teacher)):
     """Sign up a student for an activity"""
     # Validate activity exists
     if activity_name not in activities:
@@ -111,7 +164,10 @@ def signup_for_activity(activity_name: str, email: str):
 
 
 @app.delete("/activities/{activity_name}/unregister")
-def unregister_from_activity(activity_name: str, email: str):
+def unregister_from_activity(
+    activity_name: str,
+    email: str,
+    _teacher: None = Depends(require_teacher)):
     """Unregister a student from an activity"""
     # Validate activity exists
     if activity_name not in activities:
