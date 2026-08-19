@@ -16,12 +16,26 @@ body {
 }
 
 header {
+  position: relative;
   text-align: center;
   padding: 20px 0;
   margin-bottom: 30px;
   background-color: #1a237e;
   color: white;
   border-radius: 5px;
+}
+
+.auth-button {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  background-color: white;
+  color: #1a237e;
+  font-size: 14px;
+}
+
+.auth-button:hover {
+  background-color: #e8eaf6;
 }
 
 header h1 {
@@ -190,6 +204,54 @@ button:hover {
 
 .hidden {
   display: none;
+}
+
+dialog {
+  width: min(90vw, 400px);
+  margin: auto;
+  padding: 24px;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.icon-button {
+  background: transparent;
+  color: #333;
+  padding: 4px 10px;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.icon-button:hover {
+  background: #eee;
+}
+
+#login-error {
+  margin-bottom: 15px;
+  padding: 10px;
+}
+
+@media (max-width: 600px) {
+  header {
+    padding-top: 60px;
+  }
+
+  .auth-button {
+    left: 15px;
+    right: 15px;
+  }
 }
 
 footer {
